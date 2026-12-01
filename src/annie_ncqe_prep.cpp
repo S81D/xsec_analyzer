@@ -64,6 +64,12 @@ const std::vector<std::string> kUnisimSlots = {
   "XSecShape_CCMEC", "DecayAngMEC", "Theta_Delta2Npi", "NormCCCOH", "ThetaDelta2NRad",
   "RPA_CCQE", "AxFFCCQEshape", "VecFFCCQEshape"
 };
+// Dial of each slot, same order. ToolAnalysis toolchain NCQE_XS_MC writes weight_<dial>_UBGenie
+// and leaves the slot-named branches empty; the output keeps the slot names
+const std::vector<std::string> kUnisimDials = {
+  "NormNCMEC", "MaNCEL", "EtaNCEL", "MaCCQE", "CoulombCCQE",
+  "RPA_CCQE", "AxFFCCQEshape", "VecFFCCQEshape"
+};
 
 constexpr size_t kNumGenieUniv = 100;
 constexpr size_t kNumFluxUniv = 100;
@@ -266,7 +272,14 @@ int ncqe_prep( const std::string& in_name, const std::string& out_name, bool wri
   S->SetBranchStatus( "*", false );
   std::vector<std::string> weight_names = { "weight_TunedCentralValue_UBGenie", "weight_All0_UBGenie" };
   for ( const auto& k : kFluxKnobs ) weight_names.push_back( "weight_" + k );
-  if ( write_unisims ) for ( const auto& s : kUnisimSlots ) weight_names.push_back( "weight_" + s + "_UBGenie" );
+  // Input branch of each unisim slot: the dial name if the file has it (NCQE_XS_MC), else the slot name
+  std::vector<std::string> unisim_in;
+  for ( size_t s = 0; s < kUnisimSlots.size(); ++s ) {
+    const std::string dial_branch = "weight_" + kUnisimDials[s] + "_UBGenie";
+    unisim_in.push_back( S->GetBranch( dial_branch.c_str() ) ? dial_branch
+      : "weight_" + kUnisimSlots[s] + "_UBGenie" );
+  }
+  if ( write_unisims ) for ( const auto& b : unisim_in ) weight_names.push_back( b );
   for ( const auto& b : weight_names ) {
     if ( !S->GetBranch( b.c_str() ) ) {
       throw std::runtime_error( "Missing weight branch " + b + " in " + in_name );
@@ -362,8 +375,7 @@ int ncqe_prep( const std::string& in_name, const std::string& out_name, bool wri
 
     if ( write_unisims ) {
       for ( size_t s = 0; s < kUnisimSlots.size(); ++s ) {
-        fixed_length_copy( win.at( "weight_" + kUnisimSlots[s] + "_UBGenie" ), kNumUnisimUniv,
-          o_unisim[s] );
+        fixed_length_copy( win.at( unisim_in[s] ), kNumUnisimUniv, o_unisim[s] );
       }
     }
 
